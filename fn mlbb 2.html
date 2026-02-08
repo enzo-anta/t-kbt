@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>FANNY PRO: ULTIMATE NEON TRAINER</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Segoe UI', Arial, sans-serif; color: #fff; user-select: none; }
+        #ui { position: absolute; top: 20px; left: 20px; pointer-events: none; z-index: 10; }
+        
+        .neon-text { text-shadow: 0 0 10px #00fbff, 0 0 20px #00fbff; color: #00fbff; font-weight: bold; letter-spacing: 1px; }
+        .score-text { font-size: 28px; color: #ffd700; text-shadow: 0 0 15px #ffd700; margin-bottom: 15px; }
+
+        .bar-label { font-size: 10px; margin-bottom: 4px; display: block; }
+        .bar-outer { width: 220px; height: 16px; background: rgba(0, 251, 255, 0.05); border: 1px solid rgba(0, 251, 255, 0.3); border-radius: 20px; overflow: hidden; margin-bottom: 15px; box-shadow: inset 0 0 5px rgba(0, 251, 255, 0.2); }
+        #energy-fill { width: 100%; height: 100%; background: #00fbff; box-shadow: 0 0 15px #00fbff; transition: width 0.1s; }
+        #hp-fill { width: 100%; height: 100%; background: #ff004c; box-shadow: 0 0 15px #ff004c; transition: width 0.1s; }
+
+        #settings { position: absolute; top: 20px; right: 20px; background: rgba(0, 5, 10, 0.85); padding: 20px; border: 1px solid #00fbff; border-radius: 12px; z-index: 20; width: 240px; box-shadow: 0 0 20px rgba(0, 251, 255, 0.2); backdrop-filter: blur(5px); }
+        .setting-item { margin-bottom: 15px; }
+        .setting-item label { display: flex; justify-content: space-between; font-size: 11px; color: #00fbff; margin-bottom: 6px; }
+        
+        input[type="range"] { -webkit-appearance: none; width: 100%; background: rgba(255,255,255,0.1); height: 4px; border-radius: 2px; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; height: 14px; width: 14px; border-radius: 50%; background: #00fbff; cursor: pointer; box-shadow: 0 0 10px #00fbff; }
+
+        .btn { width: 100%; background: transparent; border: 1px solid #00fbff; color: #00fbff; padding: 10px; cursor: pointer; margin-top: 10px; font-weight: bold; border-radius: 5px; transition: 0.3s; }
+        .btn:hover { background: rgba(0, 251, 255, 0.1); box-shadow: 0 0 15px rgba(0, 251, 255, 0.4); }
+        .btn.active { border-color: #ff004c; color: #ff004c; }
+        .btn.restart { border-color: #ff004c; background: rgba(255, 0, 76, 0.1); color: #ff004c; margin-top: 20px; }
+
+        #game-over { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0, 0, 0, 0.95); padding: 50px; border: 2px solid #ff004c; text-align: center; display: none; z-index: 100; border-radius: 15px; box-shadow: 0 0 50px #ff004c; }
+        #grid { position: absolute; width: 100%; height: 100%; background-image: linear-gradient(rgba(0, 251, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 251, 255, 0.05) 1px, transparent 1px); background-size: 50px 50px; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+<div id="grid"></div>
+
+<div id="ui">
+    <div id="score-board" class="score-text">SCORE: 0</div>
+    <span class="bar-label neon-text">NỘI NĂNG (ENERGY)</span>
+    <div class="bar-outer"><div id="energy-fill"></div></div>
+    <span class="bar-label neon-text" style="color: #ff004c; text-shadow: 0 0 10px #ff004c;">SINH MỆNH (HP)</span>
+    <div class="bar-outer" style="border-color: rgba(255, 0, 76, 0.3);"><div id="hp-fill"></div></div>
+</div>
+
+<div id="settings">
+    <div style="font-weight: bold; margin-bottom: 20px; font-size: 14px; text-align: center; border-bottom: 1px solid rgba(0, 251, 255, 0.3); padding-bottom: 10px;" class="neon-text">MENU ĐIỀU CHỈNH</div>
+    
+    <div class="setting-item">
+        <label>Hồi Nội Năng: <span id="v-regen">0.4</span></label>
+        <input type="range" id="i-regen" min="0" max="2.0" step="0.05" value="0.4">
+    </div>
+
+    <div class="setting-item">
+        <label>Độ trượt (Friction): <span id="v-fric">0.985</span></label>
+        <input type="range" id="i-fric" min="0.900" max="0.999" step="0.001" value="0.985">
+    </div>
+
+    <div class="setting-item">
+        <label>Máu Địch: <span id="v-hp">10</span></label>
+        <input type="range" id="i-hp" min="1" max="100" step="1" value="10">
+    </div>
+
+    <div class="setting-item">
+        <label>Lực Kéo Cáp: <span id="v-pull">1.4</span></label>
+        <input type="range" id="i-pull" min="0.5" max="4.0" step="0.1" value="1.4">
+    </div>
+
+    <button id="combat-btn" class="btn" onclick="toggleCombat()">CHẾ ĐỘ CHIẾN ĐẤU: OFF</button>
+</div>
+
+<div id="game-over">
+    <h1 style="color:#ff004c; text-shadow: 0 0 20px #ff004c; margin-bottom: 10px;">TỬ TRẬN</h1>
+    <p id="final-score" style="font-size: 20px;">Score: 0</p>
+    <button class="btn restart" onclick="location.reload()">HỒI SINH</button>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    let CONFIG = {
+        friction: 0.985,
+        enemyMaxHp: 10,
+        pullForce: 1.4,
+        energyRegen: 0.4,
+        combat: false
+    };
+
+    const setupSlider = (id, key) => {
+        const input = document.getElementById('i-' + id);
+        const display = document.getElementById('v-' + id);
+        input.oninput = function() {
+            let val = parseFloat(this.value);
+            display.innerText = val;
+            CONFIG[key] = val;
+        };
+    };
+
+    setupSlider('regen', 'energyRegen');
+    setupSlider('fric', 'friction');
+    setupSlider('hp', 'enemyMaxHp');
+    setupSlider('pull', 'pullForce');
+
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let score = 0;
+    let cables = [];
+    let enemies = [];
+    let enemyBullets = [];
+    let gameActive = true;
+
+    const player = { x: canvas.width/2, y: canvas.height/2, vx: 0, vy: 0, radius: 12, energy: 100, hp: 100 };
+
+    function toggleCombat() {
+        CONFIG.combat = !CONFIG.combat;
+        const btn = document.getElementById('combat-btn');
+        btn.innerText = CONFIG.combat ? "CHẾ ĐỘ CHIẾN ĐẤU: ON" : "CHẾ ĐỘ CHIẾN ĐẤU: OFF";
+        btn.classList.toggle('active');
+        if(CONFIG.combat) spawnEnemy();
+        else { enemies = []; enemyBullets = []; }
+    }
+
+    window.addEventListener('mousedown', (e) => {
+        if (!gameActive || player.energy < 5) return;
+        cables.push({ targetX: e.clientX, targetY: e.clientY, life: 1.0 });
+        if (cables.length > 2) cables.shift();
+        player.energy -= 4;
+    });
+
+    function spawnEnemy() {
+        if (!gameActive || !CONFIG.combat) return;
+        if (enemies.length < 3) {
+            enemies.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() < 0.5 ? -100 : canvas.height + 100,
+                radius: 25,
+                hp: CONFIG.enemyMaxHp,
+                maxHp: CONFIG.enemyMaxHp,
+                lastShot: 0,
+                offset: Math.random() * Math.PI * 2
+            });
+        }
+        setTimeout(spawnEnemy, 6000);
+    }
+
+    function update() {
+        if (!gameActive) return;
+
+        if (cables.length > 0) player.energy -= 0.12 * cables.length; 
+        else player.energy = Math.min(100, player.energy + CONFIG.energyRegen);
+
+        cables.forEach((c, i) => {
+            const dx = c.targetX - player.x, dy = c.targetY - player.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            player.vx += (dx/dist) * CONFIG.pullForce;
+            player.vy += (dy/dist) * CONFIG.pullForce;
+            c.life -= 0.02;
+            if (c.life <= 0) cables.splice(i, 1);
+        });
+
+        player.x += player.vx; player.y += player.vy;
+        player.vx *= CONFIG.friction; player.vy *= CONFIG.friction;
+
+        if (player.x < 0 || player.x > canvas.width) player.vx *= -0.8;
+        if (player.y < 0 || player.y > canvas.height) player.vy *= -0.8;
+
+        enemies.forEach((en, ei) => {
+            const dx = player.x - en.x, dy = player.y - en.y;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            const angle = Math.atan2(dy, dx);
+            
+            // KITING AI: Giữ khoảng cách
+            const idealDist = 300;
+            if (dist > idealDist + 50) {
+                en.x += Math.cos(angle) * 1.5; en.y += Math.sin(angle) * 1.5;
+            } else if (dist < idealDist - 50) {
+                en.x -= Math.cos(angle) * 2; en.y -= Math.sin(angle) * 2;
+            } else {
+                en.x += Math.cos(angle + Math.PI/2) * 2; en.y += Math.sin(angle + Math.PI/2) * 2;
+            }
+
+            if (Date.now() - en.lastShot > 3000) {
+                enemyBullets.push({ x: en.x, y: en.y, vx: Math.cos(angle) * 4, vy: Math.sin(angle) * 4 });
+                en.lastShot = Date.now();
+            }
+
+            if (dist < player.radius + en.radius) {
+                en.hp -= 0.12; 
+                if (en.hp <= 0) {
+                    enemies.splice(ei, 1);
+                    score += 1000;
+                    player.hp = Math.min(100, player.hp + 15);
+                }
+            }
+        });
+
+        enemyBullets.forEach((b, bi) => {
+            b.x += b.vx; b.y += b.vy;
+            if (Math.hypot(player.x - b.x, player.y - b.y) < player.radius + 5) {
+                player.hp -= 15;
+                enemyBullets.splice(bi, 1);
+                if (player.hp <= 0) {
+                    gameActive = false;
+                    document.getElementById('game-over').style.display = 'block';
+                    document.getElementById('final-score').innerText = `SCORE: ${score}`;
+                }
+            }
+            if (b.x < -10 || b.x > canvas.width+10 || b.y < -10 || b.y > canvas.height+10) enemyBullets.splice(bi, 1);
+        });
+
+        document.getElementById('energy-fill').style.width = player.energy + '%';
+        document.getElementById('hp-fill').style.width = player.hp + '%';
+        document.getElementById('score-board').innerText = `SCORE: ${score}`;
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Vẽ cáp Neon
+        cables.forEach(c => {
+            ctx.shadowBlur = 15; ctx.shadowColor = '#00fbff';
+            ctx.strokeStyle = `rgba(0, 251, 255, ${c.life})`;
+            ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(c.targetX, c.targetY); ctx.stroke();
+        });
+
+        // Vẽ kẻ địch Neon (Hình bát giác)
+        enemies.forEach(en => {
+            ctx.shadowBlur = 20; ctx.shadowColor = '#ff004c';
+            ctx.strokeStyle = '#ff004c'; ctx.lineWidth = 3;
+            ctx.beginPath();
+            for(let i=0; i<8; i++) {
+                let a = i * (Math.PI/4);
+                let x = en.x + Math.cos(a) * en.radius;
+                let y = en.y + Math.sin(a) * en.radius;
+                if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+            }
+            ctx.closePath(); ctx.stroke();
+            
+            // Thanh máu địch
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(en.x - 20, en.y - 40, 40, 4);
+            ctx.fillStyle = '#ff004c'; ctx.fillRect(en.x - 20, en.y - 40, (en.hp/en.maxHp)*40, 4);
+        });
+
+        // Vẽ đạn
+        ctx.shadowBlur = 15; ctx.shadowColor = '#ffd700';
+        ctx.fillStyle = '#ffd700';
+        enemyBullets.forEach(b => { ctx.beginPath(); ctx.arc(b.x, b.y, 6, 0, Math.PI*2); ctx.fill(); });
+
+        // Vẽ Fanny Neon
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.rotate(Math.atan2(player.vy, player.vx));
+        ctx.shadowBlur = 25; ctx.shadowColor = '#00fbff';
+        ctx.strokeStyle = '#00fbff'; ctx.lineWidth = 3;
+        ctx.fillStyle = 'rgba(0, 251, 255, 0.2)';
+        ctx.beginPath(); ctx.moveTo(22, 0); ctx.lineTo(-12, 12); ctx.lineTo(-12, -12); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+
+        update();
+        requestAnimationFrame(draw);
+    }
+
+    window.onresize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
+    draw();
+</script>
+</body>
+</html>
